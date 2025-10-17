@@ -74,6 +74,7 @@
 			"**/venv": true,
 			"**/env": true,
 			"**/.venv": false,
+			"**/.vscode": false,
 			"**/dist": true,
 			"**/build": true,
 			"**/*.egg-info": true

@@ -1,0 +1,3 @@
+streamlit>=1.28.0
+requests>=2.31.0
+llm-chat-core @ file:///Users/tyler/Documents/dev/llm-chat-practice/packages/llm-chat-core

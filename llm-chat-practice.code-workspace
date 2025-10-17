@@ -1,19 +1,19 @@
 {
   "folders": [
     {
-      "name": "🏠 Root",
+      "name": "root",
       "path": "."
     },
     {
-      "name": "🔧 Core Library",
+      "name": "llm-chat-core",
       "path": "./packages/llm-chat-core"
     },
     {
-      "name": "🌐 API Service",
+      "name": "api",
       "path": "./apps/api"
     },
     {
-      "name": "🖥️ UI Service",
+      "name": "ui",
       "path": "./apps/ui"
     }
   ],

@@ -29,6 +29,9 @@ dev = [
     "pre-commit>=3.0.0",
 ]
 
+[tool.uv.workspace]
+members = ["packages/*", "apps/*"]
+
 [tool.setuptools.packages.find]
 where = ["packages"]
 include = ["llm_chat_core*"]

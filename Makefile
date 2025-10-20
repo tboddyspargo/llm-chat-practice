@@ -33,7 +33,7 @@ install: venv-create ## Install dependencies in all target directories
 		echo "Installing dependencies in $$dir..."; \
 		( cd $$dir && \
 		if [ -f .venv/bin/python ]; then \
-			.venv/bin/python -m pip install -e ".[dev]"; \
+			.venv/bin/python -m pip install -r dev-requirements.txt; \
 		else \
 			echo "Warning: No virtual environment found in $$dir. Run 'make venv-create' first."; \
 		fi; ) \

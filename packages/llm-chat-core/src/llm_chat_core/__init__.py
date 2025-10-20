@@ -6,7 +6,7 @@ __version__ = "0.1.0"
 
 from .agents import ChatAgent
 from .llm_client import LLMClient
-from .models import AgentResponse, Conversation, Message
+from .models import AgentResponse, Conversation, Message, MessageRole
 
 __all__ = [
     "ChatAgent",
@@ -14,4 +14,5 @@ __all__ = [
     "Conversation",
     "AgentResponse",
     "LLMClient",
+    "MessageRole",
 ]

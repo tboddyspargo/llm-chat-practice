@@ -4,12 +4,12 @@ FastAPI web application for the LLM chat service.
 
 import json
 from contextlib import asynccontextmanager
-from typing import Dict, List
+from typing import Any, Dict, List
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from llm_chat_core.agents import ChatAgent
-from llm_chat_core.models import Conversation, Message, MessageRole
+from llm_chat_core import ChatAgent
+from llm_chat_core import Conversation, Message, MessageRole
 
 from .connection_manager import ConnectionManager
 from .models import ChatRequest, ChatResponse, ConversationResponse
@@ -48,13 +48,13 @@ app.add_middleware(
 
 
 @app.get("/")
-async def root():
+async def root() -> Dict[str, str]:
     """Root endpoint."""
     return {"message": "LLM Chat API", "version": "0.1.0"}
 
 
 @app.get("/health")
-async def health_check():
+async def health_check() -> Dict[str, str]:
     """Health check endpoint."""
     return {"status": "healthy"}
 
@@ -88,7 +88,7 @@ async def list_conversations():
 
 
 @app.get("/conversations/{conversation_id}")
-async def get_conversation(conversation_id: str):
+async def get_conversation(conversation_id: str) -> Dict[str, Any]:
     """Get a specific conversation."""
     if conversation_id not in conversations:
         raise HTTPException(status_code=404, detail="Conversation not found")
@@ -146,7 +146,7 @@ async def send_message(conversation_id: str, request: ChatRequest):
 
 
 @app.websocket("/ws/{conversation_id}")
-async def websocket_endpoint(websocket: WebSocket, conversation_id: str):
+async def websocket_endpoint(websocket: WebSocket, conversation_id: str) -> None:
     """WebSocket endpoint for real-time chat."""
     await manager.connect(websocket, conversation_id)
 
@@ -184,7 +184,7 @@ async def websocket_endpoint(websocket: WebSocket, conversation_id: str):
             )
 
             # Generate streaming response
-            response_chunks = []
+            response_chunks: list[str] = []
             async for chunk in agent.stream_response(
                 user_message=user_message,
                 conversation_history=conversation.get_context(limit=20),

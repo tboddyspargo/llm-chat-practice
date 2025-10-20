@@ -3,7 +3,7 @@ WebSocket connection manager for real-time chat.
 """
 
 import json
-from typing import Dict, List
+from typing import Any, Dict, List
 
 from fastapi import WebSocket
 
@@ -41,7 +41,7 @@ class ConnectionManager:
             if not self.active_connections[conversation_id]:
                 del self.active_connections[conversation_id]
 
-    async def send_message(self, message: dict, conversation_id: str):
+    async def send_message(self, message: Dict[str, Any], conversation_id: str):
         """Send a message to all connections in a conversation."""
         if conversation_id in self.active_connections:
             # Create a copy of the list to avoid modification during iteration
@@ -54,7 +54,7 @@ class ConnectionManager:
                     # Remove broken connections
                     self.disconnect(connection, conversation_id)
 
-    async def broadcast(self, message: dict):
+    async def broadcast(self, message: Dict[str, Any]):
         """Broadcast a message to all active connections."""
         for conversation_id in list(self.active_connections.keys()):
             await self.send_message(message, conversation_id)

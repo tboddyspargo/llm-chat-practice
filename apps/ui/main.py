@@ -3,10 +3,10 @@ Streamlit UI for the LLM Chat application.
 """
 
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 import requests
-import streamlit as st
+import streamlit as st  # type: ignore
 
 # Configuration
 API_BASE_URL = "http://localhost:8000"
@@ -81,7 +81,7 @@ class ChatAPI:
     def __init__(self, base_url: str = API_BASE_URL):
         self.base_url = base_url
 
-    def create_conversation(self, title: str = "New Conversation") -> Optional[Dict]:
+    def create_conversation(self, title: str = "New Conversation") -> Optional[Dict[str, Any]]:
         """Create a new conversation."""
         try:
             response = requests.post(
@@ -93,7 +93,7 @@ class ChatAPI:
             st.error(f"Failed to create conversation: {e}")
             return None
 
-    def list_conversations(self) -> List[Dict]:
+    def list_conversations(self) -> List[Dict[str, Any]]:
         """List all conversations."""
         try:
             response = requests.get(f"{self.base_url}/conversations", timeout=10)
@@ -103,7 +103,7 @@ class ChatAPI:
             st.error(f"Failed to list conversations: {e}")
             return []
 
-    def get_conversation(self, conversation_id: str) -> Optional[Dict]:
+    def get_conversation(self, conversation_id: str) -> Optional[Dict[str, Any]]:
         """Get a specific conversation."""
         try:
             response = requests.get(
@@ -115,7 +115,7 @@ class ChatAPI:
             st.error(f"Failed to get conversation: {e}")
             return None
 
-    def send_message(self, conversation_id: str, message: str) -> Optional[Dict]:
+    def send_message(self, conversation_id: str, message: str) -> Optional[Dict[str, Any]]:
         """Send a message to a conversation."""
         try:
             response = requests.post(
@@ -138,7 +138,7 @@ class ChatAPI:
             return False
 
 
-def initialize_session_state():
+def initialize_session_state() -> None:
     """Initialize Streamlit session state."""
     if "api" not in st.session_state:
         st.session_state.api = ChatAPI()
@@ -156,12 +156,12 @@ def initialize_session_state():
         st.session_state.message_input = ""
 
 
-def refresh_conversations():
+def refresh_conversations() -> None:
     """Refresh the conversations list."""
     st.session_state.conversations = st.session_state.api.list_conversations()
 
 
-def load_conversation(conversation_id: str):
+def load_conversation(conversation_id: str) -> None:
     """Load a specific conversation."""
     conversation = st.session_state.api.get_conversation(conversation_id)
     if conversation:
@@ -169,7 +169,7 @@ def load_conversation(conversation_id: str):
         st.session_state.current_conversation_id = conversation_id
 
 
-def create_new_conversation():
+def create_new_conversation() -> None:
     """Create a new conversation."""
     title = f"Chat {datetime.now().strftime('%Y-%m-%d %H:%M')}"
     conversation = st.session_state.api.create_conversation(title)
@@ -186,7 +186,7 @@ def create_new_conversation():
         st.rerun()
 
 
-def send_message():
+def send_message() -> None:
     """Send a message in the current conversation."""
     if not st.session_state.current_conversation_id:
         st.error("Please select or create a conversation first.")
@@ -211,7 +211,7 @@ def send_message():
         st.rerun()
 
 
-def render_message(message: Dict, index: int):
+def render_message(message: Dict[str, Any], index: int) -> None:
     """Render a single chat message."""
     role = message["role"]
     content = message["content"]
@@ -248,7 +248,7 @@ def render_message(message: Dict, index: int):
         )
 
 
-def render_sidebar():
+def render_sidebar() -> None:
     """Render the sidebar with conversations."""
     with st.sidebar:
         st.title("🤖 LLM Chat")
@@ -297,7 +297,7 @@ def render_sidebar():
                     st.rerun()
 
 
-def render_main_content():
+def render_main_content() -> None:
     """Render the main chat interface."""
     st.title("💬 Chat Interface")
 
@@ -355,7 +355,7 @@ def render_main_content():
                 send_message()
 
 
-def main():
+def main() -> None:
     """Main application function."""
     initialize_session_state()
 

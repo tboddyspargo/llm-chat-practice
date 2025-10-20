@@ -3,7 +3,7 @@ AI Agent implementations for the chat application.
 """
 
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, AsyncGenerator, Callable, Dict, List, Optional
 
 from .llm_client import LLMClient, create_llm_client
 from .models import AgentConfig, AgentResponse, Message, MessageRole
@@ -30,13 +30,13 @@ class ChatAgent:
         self,
         user_message: str,
         conversation_history: Optional[List[Message]] = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> AgentResponse:
         """Process a user message and generate a response."""
         start_time = time.time()
 
         # Prepare message history
-        messages = []
+        messages: list[Message] = []
 
         # Add system prompt
         if self.config.system_prompt:
@@ -97,11 +97,11 @@ class ChatAgent:
         self,
         user_message: str,
         conversation_history: Optional[List[Message]] = None,
-        **kwargs,
-    ):
+        **kwargs: Any,
+    ) -> AsyncGenerator[str, None]:
         """Stream a response for real-time display."""
         # Prepare message history (same as process_message)
-        messages = []
+        messages: list[Message] = []
 
         if self.config.system_prompt:
             messages.append(
@@ -136,7 +136,7 @@ class ToolUsingAgent(ChatAgent):
         super().__init__(config, llm_client)
         self.tools = tools or {}
 
-    def add_tool(self, name: str, function: callable, description: str):
+    def add_tool(self, name: str, function: Callable[..., Any], description: str):
         """Add a tool/function that the agent can use."""
         self.tools[name] = {"function": function, "description": description}
 
@@ -144,7 +144,7 @@ class ToolUsingAgent(ChatAgent):
         self,
         user_message: str,
         conversation_history: Optional[List[Message]] = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> AgentResponse:
         """Process message with tool usage capabilities."""
         # For now, use the base implementation

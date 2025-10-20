@@ -1,20 +1,22 @@
-version: '3.8'
+name: llm-chat-practice
 
 services:
   api:
     build:
-      context: ./apps/api
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: apps/api/Dockerfile
     ports:
       - "8000:8000"
     environment:
       - PYTHONPATH=/app
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_API_KEY=${DATACHAT_AZURE_OPENAI_CONFIG_API_KEY:-}
+
     volumes:
-      - ./packages/llm-chat-core:/app/packages/llm-chat-core:ro
+      - ./packages/llm-chat-core:/packages/llm-chat-core:ro
+      - ./apps/api:/app/api:ro
     networks:
       - llm-chat-network
-    restart: unless-stopped
+    restart: no
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
@@ -24,18 +26,21 @@ services:
 
   ui:
     build:
-      context: ./apps/ui
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: apps/ui/Dockerfile
     ports:
       - "8501:8501"
     environment:
       - API_BASE_URL=http://api:8000
+    volumes:
+      - ./packages/llm-chat-core:/packages/llm-chat-core:ro
+      - ./apps/ui:/app/ui:ro
     depends_on:
       api:
         condition: service_healthy
     networks:
       - llm-chat-network
-    restart: unless-stopped
+    restart: no
 
 networks:
   llm-chat-network:

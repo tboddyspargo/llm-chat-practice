@@ -4,19 +4,19 @@ FastAPI web application for the LLM chat service.
 
 import json
 from contextlib import asynccontextmanager
+import os
 from typing import Any, Dict, List
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from llm_chat_core import ChatAgent
-from llm_chat_core import Conversation, Message, MessageRole
+from llm_chat_core import ChatAgent, create_llm_client, Conversation, Message, MessageRole
 
-from .connection_manager import ConnectionManager
-from .models import ChatRequest, ChatResponse, ConversationResponse
+from api.connection_manager import ConnectionManager
+from api.models import ChatRequest, ChatResponse, ConversationResponse
 
 # Global state
 conversations: Dict[str, Conversation] = {}
-agent = ChatAgent()
+agent = ChatAgent(llm_client=create_llm_client("openai", api_key=os.getenv("OPENAI_API_KEY")))
 manager = ConnectionManager()
 
 

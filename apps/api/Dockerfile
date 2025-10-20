@@ -1,31 +1,31 @@
 FROM python:3.11-slim
 
 # Set working directory
-WORKDIR /app
+WORKDIR /app/api
 
 # Install system dependencies
-RUN apt-get update && apt-get install -y \
-    gcc \
-    && rm -rf /var/lib/apt/lists/*
-
-# Copy requirements first for better caching
-COPY requirements.txt .
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked,id=llm-chat-core-apt \
+    apt-get update && apt-get install -y \
+    gcc curl
 
 # Install Python dependencies
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Copy application code
-COPY . .
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked,id=llm-chat-core-pip \
+    --mount=type=bind,source=packages/llm-chat-core,target=/packages/llm-chat-core \
+    --mount=type=bind,source=apps/api/dev-requirements.txt,target=/app/api/dev-requirements.txt \
+    pip install --progress-bar=off --compile -r dev-requirements.txt
 
 # Create non-root user
-RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
+RUN useradd -m -u 1000 appuser
 USER appuser
+
+# Copy application code
+COPY --chown=appuser:appuser apps/api/* .
+COPY --chown=appuser:appuser packages/llm-chat-core/ /packages/llm-chat-core/
 
 # Expose port
 EXPOSE 8000
 
 # Set environment variables
-ENV PYTHONPATH=/app
 ENV PYTHONUNBUFFERED=1
 
 # Health check

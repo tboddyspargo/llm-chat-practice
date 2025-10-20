@@ -2,7 +2,6 @@
 LLM client abstraction for interacting with various language models.
 """
 
-import os
 from abc import ABC, abstractmethod
 from typing import Any, AsyncGenerator, List, Optional, Protocol
 
@@ -82,8 +81,8 @@ class LLMClient(ABC):
 class OpenAIClient(LLMClient):
     """OpenAI API client implementation."""
 
-    def __init__(self, api_key: Optional[str] = None):
-        self.api_key = api_key or os.getenv("OPENAI_API_KEY")
+    def __init__(self, api_key: str):
+        self.api_key = api_key
         if not self.api_key:
             raise ValueError("OpenAI API key is required")
 

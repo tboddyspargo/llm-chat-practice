@@ -1,3 +1,4 @@
+# syntax = docker/dockerfile:experimental
 FROM python:3.11-slim
 
 # Set working directory

@@ -1,3 +1,4 @@
+# syntax = docker/dockerfile:experimental
 FROM python:3.11-slim
 
 # Set working directory
@@ -10,7 +11,6 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked,id=llm-chat-core-apt
 
 # Install Python dependencies
 RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked,id=llm-chat-core-pip \
-    --mount=type=bind,source=packages/llm-chat-core,target=/packages/llm-chat-core \
     --mount=type=bind,source=apps/ui/dev-requirements.txt,target=/app/ui/dev-requirements.txt \
     pip install --progress-bar=off --compile -r dev-requirements.txt
 
@@ -20,7 +20,6 @@ USER appuser
 
 # Copy application code
 COPY --chown=appuser:appuser apps/ui/* .
-COPY --chown=appuser:appuser packages/llm-chat-core/ /packages/llm-chat-core/
 
 # Expose port
 EXPOSE 8501

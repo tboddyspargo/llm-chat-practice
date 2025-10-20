@@ -34,58 +34,9 @@ llm-chat-practice/
 
 ## 🚀 Quick Start
 
-### Option 1: Using Make (Recommended)
 
 ```bash
-# Complete development setup
-make dev-setup
-
-# Edit .env with your OpenAI API key
-cp .env.example .env
-# Edit .env file
-
-# Run services (in separate terminals)
-make run-api    # Terminal 1: API at http://localhost:8000
-make run-ui     # Terminal 2: UI at http://localhost:8501
-```
-
-### Option 2: Using Docker Compose
-
-```bash
-# Set up environment
-cp .env.example .env
-# Edit .env with your OpenAI API key
-
-# Start all services
-docker-compose up -d
-
-# View logs
-docker-compose logs -f
-```
-
-### Option 3: Manual Setup
-
-```bash
-# 1. Install core library
-pip install -e packages/llm-chat-core
-
-# 2. Install API dependencies
-pip install -r apps/api/requirements.txt
-
-# 3. Install UI dependencies  
-pip install -r apps/ui/requirements.txt
-
-# 4. Set up environment
-cp .env.example .env
-# Edit .env file
-
-# 5. Run API (Terminal 1)
-cd apps/api
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
-
-# 6. Run UI (Terminal 2)
-cd apps/ui
-streamlit run main.py
+docker compose up -d
 ```
 
 ## 🎯 Components
@@ -117,12 +68,6 @@ streamlit run main.py
 
 ```bash
 make help           # Show all available commands
-make install        # Install all dependencies
-make install-dev    # Install with development dependencies
-make test           # Run tests
-make lint           # Run code linting
-make format         # Format code with black/isort
-make clean          # Clean build artifacts
 ```
 
 ### Environment Variables

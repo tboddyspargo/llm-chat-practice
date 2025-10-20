@@ -33,7 +33,6 @@ services:
     environment:
       - API_BASE_URL=http://api:8000
     volumes:
-      - ./packages/llm-chat-core:/packages/llm-chat-core:ro
       - ./apps/ui:/app/ui:ro
     depends_on:
       api:

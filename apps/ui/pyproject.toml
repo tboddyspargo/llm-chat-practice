@@ -10,18 +10,17 @@ authors = [{ name = "Tyler", email = "tyler@example.com" }]
 readme = "README.md"
 requires-python = ">=3.9"
 
-dependencies = ["streamlit>=1.28.0", "requests>=2.31.0", "llm-chat-core"]
+dependencies = ["streamlit>=1.28.0", "requests>=2.31.0"]
 
 [project.optional-dependencies]
 dev = ["pytest>=7.0.0", "pytest-asyncio>=0.21.0", "ruff>=0.1.0"]
 
-[tool.uv.sources]
-llm-chat-core = { workspace = true }
+[tool.hatch.build]
+include = ["*.py"]
 
 [tool.ruff]
 line-length = 120
 target-version = "py39"
-
 [tool.ruff.lint]
 select = [
     "E",  # pycodestyle errors

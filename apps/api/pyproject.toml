@@ -28,10 +28,10 @@ dev = [
 ]
 
 [tool.uv.sources]
-llm-chat-core = { workspace = true }
+llm-chat-core = { path = "../../packages/llm-chat-core", editable = true }
 
-[tool.setuptools]
-py-modules = ["main", "models", "connection_manager"]
+[tool.hatch.build]
+include = ["*.py"]
 
 [tool.ruff]
 line-length = 120
@@ -65,3 +65,8 @@ python_files = "test_*.py"
 python_classes = "Test*"
 python_functions = "test_*"
 addopts = "-v --tb=short --strict-markers"
+
+[dependency-groups]
+dev = [
+    "llm-chat-core",
+]

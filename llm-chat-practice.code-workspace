@@ -23,6 +23,8 @@
     "python.terminal.activateEnvironment": true,
 
     // Ruff linting and formatting
+    "ruff.importStrategy": "useBundled",
+    "ruff.fixAll": true,
     "[python]": {
       "editor.defaultFormatter": "charliermarsh.ruff",
       "editor.codeActionsOnSave": {

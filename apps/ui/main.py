@@ -2,7 +2,10 @@
 Streamlit UI for the LLM Chat application.
 """
 
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
+import functools
+import os
 from typing import Any, Dict, List, Optional
 
 import requests
@@ -137,12 +140,19 @@ class ChatAPI:
         except requests.RequestException:
             return False
 
+@dataclass
+class ChatUIConfig:
+    """Configuration for the Chat UI."""
 
-def initialize_session_state() -> None:
+    base_url: Optional[str] = field(default_factory=functools.partial(os.getenv, "API_BASE_URL", None))
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {k: v for k, v in asdict(self).items() if v is not None}
+
+def initialize_session_state(config: ChatUIConfig) -> None:
     """Initialize Streamlit session state."""
     if "api" not in st.session_state:
-        st.session_state.api = ChatAPI()
-
+        st.session_state.api = ChatAPI(**config.to_dict())
     if "current_conversation_id" not in st.session_state:
         st.session_state.current_conversation_id = None
 
@@ -357,7 +367,8 @@ def render_main_content() -> None:
 
 def main() -> None:
     """Main application function."""
-    initialize_session_state()
+    config = ChatUIConfig()
+    initialize_session_state(config)
 
     # Load conversations on first run
     if not st.session_state.conversations:

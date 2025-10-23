@@ -2,12 +2,15 @@
 AI Agent implementations for the chat application.
 """
 
+import logging
 import time
-from typing import Any, AsyncGenerator, Callable, Dict, List, Optional
+from collections.abc import AsyncGenerator
+from typing import Any, Callable, Optional
 
 from .llm_client import LLMClient, create_llm_client
 from .models import AgentConfig, AgentResponse, Message, MessageRole
 
+logger = logging.getLogger(__name__)
 
 class ChatAgent:
     """A conversational AI agent."""
@@ -16,20 +19,22 @@ class ChatAgent:
         self,
         config: Optional[AgentConfig] = None,
         llm_client: Optional[LLMClient] = None,
+        model_version: str = "gpt-5-nano",
+        temperature: float = 0.7,
     ):
         self.config = config or AgentConfig(
             name="ChatBot",
             description="A helpful AI assistant",
             system_prompt="You are a helpful AI assistant. Be concise and helpful.",
-            model_name="gpt-4",
-            temperature=0.7,
+            model_name=model_version,
+            temperature=temperature,
         )
         self.llm_client = llm_client or create_llm_client("openai")
 
     async def process_message(
         self,
         user_message: str,
-        conversation_history: Optional[List[Message]] = None,
+        conversation_history: Optional[list[Message]] = None,
         **kwargs: Any,
     ) -> AgentResponse:
         """Process a user message and generate a response."""
@@ -54,13 +59,12 @@ class ChatAgent:
 
         # Generate response
         try:
-            response_content = await self.llm_client.generate_response(
-                messages=messages,
-                model=self.config.model_name,
-                temperature=self.config.temperature,
-                max_tokens=self.config.max_tokens,
-                **kwargs,
-            )
+            llm_kwargs: dict[str, Any] = {
+                "temperature": self.config.temperature,
+                "max_tokens": self.config.max_tokens,
+                "model": self.config.model_name,
+            } | kwargs
+            response_content = await self.llm_client.generate_response(messages=messages, **llm_kwargs)
 
             # Create response message
             response_message = Message(
@@ -78,6 +82,7 @@ class ChatAgent:
             )
 
         except Exception as e:
+            logger.exception("Error during LLM call")
             # Handle errors gracefully
             error_message = Message(
                 role=MessageRole.ASSISTANT,
@@ -96,7 +101,7 @@ class ChatAgent:
     async def stream_response(
         self,
         user_message: str,
-        conversation_history: Optional[List[Message]] = None,
+        conversation_history: Optional[list[Message]] = None,
         **kwargs: Any,
     ) -> AsyncGenerator[str, None]:
         """Stream a response for real-time display."""
@@ -114,13 +119,12 @@ class ChatAgent:
         messages.append(Message(role=MessageRole.USER, content=user_message))
 
         # Stream response
-        async for chunk in self.llm_client.stream_response(
-            messages=messages,
-            model=self.config.model_name,
-            temperature=self.config.temperature,
-            max_tokens=self.config.max_tokens,
-            **kwargs,
-        ):
+        llm_kwargs: dict[str, Any] = {
+            "temperature": self.config.temperature,
+            "max_tokens": self.config.max_tokens,
+            "model": self.config.model_name,
+        } | kwargs
+        async for chunk in self.llm_client.stream_response(messages=messages, **llm_kwargs):
             yield chunk
 
 
@@ -131,7 +135,7 @@ class ToolUsingAgent(ChatAgent):
         self,
         config: Optional[AgentConfig] = None,
         llm_client: Optional[LLMClient] = None,
-        tools: Optional[Dict[str, Any]] = None,
+        tools: Optional[dict[str, Any]] = None,
     ):
         super().__init__(config, llm_client)
         self.tools = tools or {}
@@ -143,7 +147,7 @@ class ToolUsingAgent(ChatAgent):
     async def process_message(
         self,
         user_message: str,
-        conversation_history: Optional[List[Message]] = None,
+        conversation_history: Optional[list[Message]] = None,
         **kwargs: Any,
     ) -> AgentResponse:
         """Process message with tool usage capabilities."""

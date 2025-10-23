@@ -3,20 +3,24 @@ FastAPI web application for the LLM chat service.
 """
 
 import json
+import logging
+import sys
 from contextlib import asynccontextmanager
 import os
-from typing import Any, Dict, List
+from typing import Any
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from llm_chat_core import ChatAgent, create_llm_client, Conversation, Message, MessageRole
+from fastapi.responses import JSONResponse
+from llm_chat_core import ChatAgent, Conversation, Message, MessageRole, create_llm_client
 
 from api.connection_manager import ConnectionManager
 from api.models import ChatRequest, ChatResponse, ConversationResponse
 
+logger = logging.getLogger(__name__)
+
 # Global state
-conversations: Dict[str, Conversation] = {}
-agent = ChatAgent(llm_client=create_llm_client("openai", api_key=os.getenv("OPENAI_API_KEY")))
+conversations: dict[str, Conversation] = {}
 manager = ConnectionManager()
 
 
@@ -24,10 +28,14 @@ manager = ConnectionManager()
 async def lifespan(app: FastAPI):
     """Startup and shutdown events."""
     # Startup
-    print("Starting LLM Chat API...")
-    yield
+    logger.info("Starting LLM Chat API...")
+
+    # Create LLM client based on provider
+    agent = ChatAgent(llm_client=create_llm_client("openai", api_key=os.getenv("OPENAI_API_KEY")))
+
+    yield {"agent": agent}
     # Shutdown
-    print("Shutting down LLM Chat API...")
+    logger.info("Shutting down LLM Chat API...")
 
 
 app = FastAPI(
@@ -36,6 +44,38 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+
+# Global exception handler for unhandled exceptions
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    """Handle all unhandled exceptions globally."""
+    status_code = getattr(exc, "status_code", 500)
+    if not isinstance(status_code, int) or status_code >= 500:
+        logger.exception(
+            f"Unhandled exception in {request.method} {request.url}: {str(exc)}",
+            exc_info=True,
+            extra={
+                "status_code": status_code,
+                "method": request.method,
+                "endpoint": request.url.path,
+                "handler": endpoint.__name__ if (endpoint := request.scope.get("endpoint")) else "unknown",
+                "url": str(request.url),
+                "client_ip": request.client.host if request.client else "unknown",
+                "user_agent": request.headers.get("user-agent", "unknown"),
+            },
+        )
+
+    # Return a generic error response
+    return JSONResponse(
+        status_code=status_code,
+        content={
+            "error": "Internal server error",
+            "detail": str(exc),
+            "request_id": id(request),  # Simple request ID for tracking
+        },
+    )
+
 
 # CORS middleware
 app.add_middleware(
@@ -48,13 +88,13 @@ app.add_middleware(
 
 
 @app.get("/")
-async def root() -> Dict[str, str]:
+async def root() -> dict[str, str]:
     """Root endpoint."""
     return {"message": "LLM Chat API", "version": "0.1.0"}
 
 
 @app.get("/health")
-async def health_check() -> Dict[str, str]:
+async def health_check() -> dict[str, str]:
     """Health check endpoint."""
     return {"status": "healthy"}
 
@@ -73,7 +113,7 @@ async def create_conversation(title: str = "New Conversation"):
     )
 
 
-@app.get("/conversations", response_model=List[ConversationResponse])
+@app.get("/conversations", response_model=list[ConversationResponse])
 async def list_conversations():
     """List all conversations."""
     return [
@@ -88,7 +128,7 @@ async def list_conversations():
 
 
 @app.get("/conversations/{conversation_id}")
-async def get_conversation(conversation_id: str) -> Dict[str, Any]:
+async def get_conversation(conversation_id: str) -> dict[str, Any]:
     """Get a specific conversation."""
     if conversation_id not in conversations:
         raise HTTPException(status_code=404, detail="Conversation not found")
@@ -113,40 +153,37 @@ async def get_conversation(conversation_id: str) -> Dict[str, Any]:
 
 
 @app.post("/conversations/{conversation_id}/messages", response_model=ChatResponse)
-async def send_message(conversation_id: str, request: ChatRequest):
+async def send_message(conversation_id: str, chat_request: ChatRequest, request: Request):
     """Send a message to a conversation."""
     if conversation_id not in conversations:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
     conversation = conversations[conversation_id]
+    agent: ChatAgent = request.state.agent
 
-    try:
-        # Process the message with the agent
-        response = await agent.process_message(
-            user_message=request.message,
-            conversation_history=conversation.get_context(limit=20),  # Last 20 messages
-        )
+    # Process the message with the agent
+    response = await agent.process_message(
+        user_message=chat_request.message,
+        conversation_history=conversation.get_context(limit=20),  # Last 20 messages
+    )
 
-        # Add user message to conversation
-        user_message = Message(role=MessageRole.USER, content=request.message)
-        conversation.add_message(user_message)
+    # Add user message to conversation
+    user_message = Message(role=MessageRole.USER, content=chat_request.message)
+    conversation.add_message(user_message)
 
-        # Add agent response to conversation
-        conversation.add_message(response.message)
+    # Add agent response to conversation
+    conversation.add_message(response.message)
 
-        return ChatResponse(
-            message=response.message.content,
-            message_id=str(response.message.id),
-            conversation_id=conversation_id,
-            processing_time=response.processing_time,
-        )
-
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    return ChatResponse(
+        message=response.message.content,
+        message_id=str(response.message.id),
+        conversation_id=conversation_id,
+        processing_time=response.processing_time,
+    )
 
 
 @app.websocket("/ws/{conversation_id}")
-async def websocket_endpoint(websocket: WebSocket, conversation_id: str) -> None:
+async def websocket_endpoint(websocket: WebSocket, conversation_id: str, request: Request) -> None:
     """WebSocket endpoint for real-time chat."""
     await manager.connect(websocket, conversation_id)
 
@@ -157,9 +194,7 @@ async def websocket_endpoint(websocket: WebSocket, conversation_id: str) -> None
             message_data = json.loads(data)
 
             if conversation_id not in conversations:
-                await websocket.send_text(
-                    json.dumps({"error": "Conversation not found"})
-                )
+                await websocket.send_text(json.dumps({"error": "Conversation not found"}))
                 continue
 
             conversation = conversations[conversation_id]
@@ -184,22 +219,21 @@ async def websocket_endpoint(websocket: WebSocket, conversation_id: str) -> None
             )
 
             # Generate streaming response
+            agent: ChatAgent = request.state.agent
             response_chunks: list[str] = []
             async for chunk in agent.stream_response(
                 user_message=user_message,
                 conversation_history=conversation.get_context(limit=20),
             ):
                 response_chunks.append(chunk)
-                await manager.send_message(
-                    {"type": "assistant_chunk", "chunk": chunk}, conversation_id
-                )
+                await manager.send_message({"type": "assistant_chunk", "chunk": chunk}, conversation_id)
 
             # Create final response message
             full_response = "".join(response_chunks)
             assistant_msg = Message(
                 role=MessageRole.ASSISTANT,
                 content=full_response,
-                metadata={"agent": agent.config.name},
+                metadata={"agent": request.state.agent.config.name},
             )
             conversation.add_message(assistant_msg)
 
@@ -214,13 +248,49 @@ async def websocket_endpoint(websocket: WebSocket, conversation_id: str) -> None
             )
 
     except WebSocketDisconnect:
+        logger.info(f"WebSocket disconnected for conversation {conversation_id}")
         manager.disconnect(websocket, conversation_id)
     except Exception as e:
-        await websocket.send_text(json.dumps({"error": str(e)}))
+        logger.error(
+            f"WebSocket error in conversation {conversation_id}: {str(e)}",
+            exc_info=True,
+            extra={
+                "conversation_id": conversation_id,
+                "websocket_client": str(websocket.client) if websocket.client else "unknown",
+            },
+        )
+        try:
+            await websocket.send_text(json.dumps({"error": "An unexpected error occurred"}))
+        except Exception:
+            # WebSocket might be closed, ignore send errors
+            pass
         manager.disconnect(websocket, conversation_id)
 
+
+LOGGING_FORMAT_STRING = "%(asctime)s%(msecs)d [%(levelname)s] %(name)s: %(message)s | %(extra)s"
+LOGGING_CONFIG = {
+    "version": 1,
+    "disable_existing_loggers": True,
+    "formatters": {
+        "standard": {"format": LOGGING_FORMAT_STRING},
+    },
+    "handlers": {
+        "default": {
+            "formatter": "standard",
+            "class": "logging.StreamHandler",
+            "stream": "ext://sys.stdout",  # Default is stderr
+        },
+    },
+    "loggers": {
+        "uvicorn": {"handlers": ["default"], "level": "WARNING", "propagate": False},
+        "uvicorn.access": {"handlers": ["default"], "level": "WARNING", "propagate": False},
+        "uvicorn.error": {"handlers": ["default"], "level": "WARNING", "propagate": False},
+        "uvicorn.asgi": {"handlers": ["default"], "level": "WARNING", "propagate": False},
+    },
+}
 
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    logging.basicConfig(level=logging.INFO, format=LOGGING_FORMAT_STRING, handlers=[logging.StreamHandler(sys.stdout)])
+    uvicorn.run(app, host="0.0.0.0", port=8000, log_config=LOGGING_CONFIG)

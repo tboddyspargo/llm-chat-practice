@@ -5,12 +5,13 @@ FastAPI web application for the LLM chat service.
 import functools
 import json
 import logging
+import logging.config
 import os
-import sys
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
+import yaml
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -53,10 +54,10 @@ class ApiConfig:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Startup and shutdown events."""
-    # Startup
-    logger.info("Starting LLM Chat API...")
     config = ApiConfig()
 
+    # Startup
+    logger.info("Starting LLM Chat API...")
     # Create LLM client based on provider
     llm_client = create_llm_client(config.llm_provider.lower(), **config.get_llm_options())
     agent = ChatAgent(
@@ -302,30 +303,19 @@ async def websocket_endpoint(websocket: WebSocket, conversation_id: str, request
         manager.disconnect(websocket, conversation_id)
 
 
-LOGGING_FORMAT_STRING = "%(asctime)s%(msecs)d [%(levelname)s] %(name)s: %(message)s | %(extra)s"
-LOGGING_CONFIG = {
-    "version": 1,
-    "disable_existing_loggers": True,
-    "formatters": {
-        "standard": {"format": LOGGING_FORMAT_STRING},
-    },
-    "handlers": {
-        "default": {
-            "formatter": "standard",
-            "class": "logging.StreamHandler",
-            "stream": "ext://sys.stdout",  # Default is stderr
-        },
-    },
-    "loggers": {
-        "uvicorn": {"handlers": ["default"], "level": "WARNING", "propagate": False},
-        "uvicorn.access": {"handlers": ["default"], "level": "WARNING", "propagate": False},
-        "uvicorn.error": {"handlers": ["default"], "level": "WARNING", "propagate": False},
-        "uvicorn.asgi": {"handlers": ["default"], "level": "WARNING", "propagate": False},
-    },
-}
+def configure_logging(config: ApiConfig) -> None:
+    """Configure logging for the application."""
+
+    log_config_path = os.path.join(os.path.dirname(__file__), "log_config.yaml")
+    if os.path.exists(log_config_path):
+        with open(log_config_path) as f:
+            log_config = yaml.safe_load(f)
+            logging.config.dictConfig(log_config)
+    else:
+        logging.basicConfig(level=logging.INFO)
+        logger.warning("Logging configuration file not found, using basic config.")
 
 if __name__ == "__main__":
     import uvicorn
 
-    logging.basicConfig(level=logging.INFO, format=LOGGING_FORMAT_STRING, handlers=[logging.StreamHandler(sys.stdout)])
-    uvicorn.run(app, host="0.0.0.0", port=8000, log_config=LOGGING_CONFIG)
+    uvicorn.run(app, host="0.0.0.0", port=8000, log_config="log_config.yaml")

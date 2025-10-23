@@ -3,14 +3,12 @@ LLM client abstraction for interacting with various language models.
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import AsyncGenerator
 from typing import TYPE_CHECKING, Any, Optional, Protocol, cast
 
 from .models import Message
 
 if TYPE_CHECKING:
-    from openai import AsyncOpenAI, AsyncStream
-    from openai.types.chat.chat_completion_chunk import ChatCompletionChunk
+    from openai import AsyncOpenAI
 
 
 class ChatCompletionMessage(Protocol):
@@ -31,30 +29,6 @@ class ChatCompletionResponse(Protocol):
     choices: list[ChatCompletionChoice]
 
 
-class ChatCompletionDelta(Protocol):
-    """Protocol for OpenAI streaming delta."""
-
-    content: Optional[str]
-
-
-class ChatCompletionStreamChoice(Protocol):
-    """Protocol for OpenAI streaming choice."""
-
-    delta: ChatCompletionDelta
-
-
-class ChatCompletionStreamChunk(Protocol):
-    """Protocol for OpenAI streaming chunk."""
-
-    choices: list[ChatCompletionStreamChoice]
-
-
-class ChatCompletionMessageParam(Protocol):
-    """Protocol for OpenAI message parameters."""
-
-    role: str
-    content: str
-
 
 class LLMClient(ABC):
     """Abstract base class for LLM clients."""
@@ -70,21 +44,6 @@ class LLMClient(ABC):
     ) -> str:
         """Generate a response from the LLM."""
         raise NotImplementedError()
-
-    @abstractmethod
-    async def stream_response(
-        self,
-        messages: list[Message],
-        model: str,
-        temperature: float = 0.7,
-        max_tokens: Optional[int] = None,
-        **kwargs: Any,
-    ) -> AsyncGenerator[str, None]:
-        """Stream a response from the LLM."""
-        # This method should be implemented by subclasses using yield
-        # Making this method actually yield to satisfy the async generator requirement
-        yield ""  # pragma: no cover
-        return  # pragma: no cover
 
 
 class OpenAIClient(LLMClient):
@@ -127,28 +86,6 @@ class OpenAIClient(LLMClient):
 
         response = cast(ChatCompletionResponse, raw_response)
         return response.choices[0].message.content or ""
-
-    async def stream_response(
-        self,
-        messages: list[Message],
-        model: str,
-        temperature: float = 0.7,
-        max_tokens: Optional[int] = None,
-        **kwargs: Any,
-    ) -> AsyncGenerator[str, None]:
-        """Stream a response using OpenAI API."""
-        raw_response: AsyncStream[ChatCompletionChunk] = await self._client.chat.completions.create(
-            model=model,
-            messages=self._format_messages(messages),
-            temperature=temperature,
-            max_tokens=max_tokens,
-            stream=True,
-            **kwargs,
-        )
-
-        async for chunk in raw_response:
-            if chunk.choices[0].delta.content:
-                yield chunk.choices[0].delta.content
 
 
 def create_llm_client(provider: str = "openai", **kwargs: Any) -> LLMClient:

@@ -4,7 +4,6 @@ AI Agent implementations for the chat application.
 
 import logging
 import time
-from collections.abc import AsyncGenerator
 from typing import Any, Callable, Optional
 
 from .llm_client import LLMClient, create_llm_client
@@ -97,35 +96,6 @@ class ChatAgent:
                 processing_time=processing_time,
                 metadata={"error": str(e)},
             )
-
-    async def stream_response(
-        self,
-        user_message: str,
-        conversation_history: Optional[list[Message]] = None,
-        **kwargs: Any,
-    ) -> AsyncGenerator[str, None]:
-        """Stream a response for real-time display."""
-        # Prepare message history (same as process_message)
-        messages: list[Message] = []
-
-        if self.config.system_prompt:
-            messages.append(
-                Message(role=MessageRole.SYSTEM, content=self.config.system_prompt)
-            )
-
-        if conversation_history:
-            messages.extend(conversation_history)
-
-        messages.append(Message(role=MessageRole.USER, content=user_message))
-
-        # Stream response
-        llm_kwargs: dict[str, Any] = {
-            "temperature": self.config.temperature,
-            "max_tokens": self.config.max_tokens,
-            "model": self.config.model_name,
-        } | kwargs
-        async for chunk in self.llm_client.stream_response(messages=messages, **llm_kwargs):
-            yield chunk
 
 
 class ToolUsingAgent(ChatAgent):

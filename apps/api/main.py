@@ -3,7 +3,6 @@ FastAPI web application for the LLM chat service.
 """
 
 import functools
-import json
 import logging
 import logging.config
 import os
@@ -12,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import yaml
-from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from llm_chat_core import ChatAgent, Conversation, Message, MessageRole, create_llm_client
@@ -216,92 +215,6 @@ async def send_message(conversation_id: str, chat_request: ChatRequest, request:
         conversation_id=conversation_id,
         processing_time=response.processing_time,
     )
-
-
-@app.websocket("/ws/{conversation_id}")
-async def websocket_endpoint(websocket: WebSocket, conversation_id: str, request: Request) -> None:
-    """WebSocket endpoint for real-time chat."""
-    await manager.connect(websocket, conversation_id)
-
-    try:
-        while True:
-            # Receive message from client
-            data = await websocket.receive_text()
-            message_data = json.loads(data)
-
-            if conversation_id not in conversations:
-                await websocket.send_text(json.dumps({"error": "Conversation not found"}))
-                continue
-
-            conversation = conversations[conversation_id]
-            user_message = message_data.get("message", "")
-
-            if not user_message:
-                continue
-
-            # Add user message to conversation
-            user_msg = Message(role=MessageRole.USER, content=user_message)
-            conversation.add_message(user_msg)
-
-            # Send user message to all clients
-            await manager.send_message(
-                {
-                    "type": "user_message",
-                    "message": user_message,
-                    "message_id": str(user_msg.id),
-                    "timestamp": user_msg.timestamp.isoformat(),
-                },
-                conversation_id,
-            )
-
-            # Generate streaming response
-            agent: ChatAgent = request.state.agent
-            response_chunks: list[str] = []
-            async for chunk in agent.stream_response(
-                user_message=user_message,
-                conversation_history=conversation.get_context(limit=20),
-            ):
-                response_chunks.append(chunk)
-                await manager.send_message({"type": "assistant_chunk", "chunk": chunk}, conversation_id)
-
-            # Create final response message
-            full_response = "".join(response_chunks)
-            assistant_msg = Message(
-                role=MessageRole.ASSISTANT,
-                content=full_response,
-                metadata={"agent": request.state.agent.config.name},
-            )
-            conversation.add_message(assistant_msg)
-
-            # Send completion notification
-            await manager.send_message(
-                {
-                    "type": "assistant_complete",
-                    "message_id": str(assistant_msg.id),
-                    "full_message": full_response,
-                },
-                conversation_id,
-            )
-
-    except WebSocketDisconnect:
-        logger.info(f"WebSocket disconnected for conversation {conversation_id}")
-        manager.disconnect(websocket, conversation_id)
-    except Exception as e:
-        logger.error(
-            f"WebSocket error in conversation {conversation_id}: {str(e)}",
-            exc_info=True,
-            extra={
-                "conversation_id": conversation_id,
-                "websocket_client": str(websocket.client) if websocket.client else "unknown",
-            },
-        )
-        try:
-            await websocket.send_text(json.dumps({"error": "An unexpected error occurred"}))
-        except Exception:
-            # WebSocket might be closed, ignore send errors
-            pass
-        manager.disconnect(websocket, conversation_id)
-
 
 def configure_logging(config: ApiConfig) -> None:
     """Configure logging for the application."""

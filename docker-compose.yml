@@ -8,21 +8,23 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - PYTHONPATH=/app
-      - OPENAI_API_KEY=${DATACHAT_AZURE_OPENAI_CONFIG_API_KEY:-}
-
+      - LLM_API_KEY
+      - LLM_ORGANIZATION
+      - LLM_BASE_URL
+      - LLM_MODEL
     volumes:
       - ./packages/llm-chat-core:/packages/llm-chat-core:ro
       - ./apps/api:/app/api:ro
+    depends_on:
+      - docker-model-runner
     networks:
       - llm-chat-network
     restart: no
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
+      start_period: 10s
+      start_interval: 1s
 
   ui:
     build:
@@ -40,6 +42,12 @@ services:
     networks:
       - llm-chat-network
     restart: no
+
+  docker-model-runner:
+    provider:
+      type: model
+      options:
+        model: ai/llama3.2:latest
 
 networks:
   llm-chat-network:

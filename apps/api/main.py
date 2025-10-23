@@ -2,11 +2,13 @@
 FastAPI web application for the LLM chat service.
 """
 
+import functools
 import json
 import logging
+import os
 import sys
 from contextlib import asynccontextmanager
-import os
+from dataclasses import dataclass, field
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
@@ -24,14 +26,47 @@ conversations: dict[str, Conversation] = {}
 manager = ConnectionManager()
 
 
+@dataclass
+class ApiConfig:
+    """Configuration for the API."""
+
+    # LLM Provider Configuration
+    llm_provider: str = field(default_factory=functools.partial(os.getenv, "LLM_PROVIDER", "openai"))
+
+    # OpenAI-compatible LLM Configuration
+    llm_base_url: str = field(default_factory=functools.partial(os.getenv, "LLM_BASE_URL", ""))
+    llm_api_key: str = field(default_factory=functools.partial(os.getenv, "LLM_API_KEY", ""))
+
+    # Model Configuration
+    model_version: str = field(default_factory=functools.partial(os.getenv, "LLM_MODEL", ""))
+
+    def get_llm_options(self) -> dict[str, Any]:
+        """Get LLM options based on the provider."""
+        options: dict[str, Any] = {}
+        if self.llm_provider.lower() == "openai":
+            if self.llm_base_url:
+                options["base_url"] = self.llm_base_url
+            options["api_key"] = self.llm_api_key
+        return options
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Startup and shutdown events."""
     # Startup
     logger.info("Starting LLM Chat API...")
+    config = ApiConfig()
 
     # Create LLM client based on provider
-    agent = ChatAgent(llm_client=create_llm_client("openai", api_key=os.getenv("OPENAI_API_KEY")))
+    llm_client = create_llm_client(config.llm_provider.lower(), **config.get_llm_options())
+    agent = ChatAgent(
+        llm_client=llm_client,
+        model_version=config.model_version,
+        temperature=0.7,
+    )
+
+    logger.info(f"Using LLM provider: {config.llm_provider}")
+    logger.info(f"Using model: {config.model_version}")
 
     yield {"agent": agent}
     # Shutdown

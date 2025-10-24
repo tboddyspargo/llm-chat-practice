@@ -14,7 +14,8 @@ import yaml
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from llm_chat_core import ChatAgent, Conversation, Message, MessageRole, create_llm_client
+from llm_chat_core import ChatAgent, Conversation, Message, MessageRole, ToolUsingAgent, create_llm_client
+from llm_chat_core.dice import roll_dice
 
 from api.connection_manager import ConnectionManager
 from api.models import ChatRequest, ChatResponse, ConversationResponse
@@ -59,10 +60,9 @@ async def lifespan(app: FastAPI):
     logger.info("Starting LLM Chat API...")
     # Create LLM client based on provider
     llm_client = create_llm_client(config.llm_provider.lower(), **config.get_llm_options())
-    agent = ChatAgent(
-        llm_client=llm_client,
-        model_version=config.model_version,
-        temperature=0.7,
+
+    agent = ToolUsingAgent(
+        llm_client=llm_client, model_version=config.model_version, temperature=0.7, tools=[roll_dice]
     )
 
     logger.info(f"Using LLM provider: {config.llm_provider}")
@@ -216,6 +216,7 @@ async def send_message(conversation_id: str, chat_request: ChatRequest, request:
         processing_time=response.processing_time,
     )
 
+
 def configure_logging(config: ApiConfig) -> None:
     """Configure logging for the application."""
 
@@ -227,6 +228,7 @@ def configure_logging(config: ApiConfig) -> None:
     else:
         logging.basicConfig(level=logging.INFO)
         logger.warning("Logging configuration file not found, using basic config.")
+
 
 if __name__ == "__main__":
     import uvicorn
